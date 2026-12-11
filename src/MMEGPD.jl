@@ -52,11 +52,11 @@ include("plot_spline.jl")
 
 # MODEL RELATED FUNCTIONS (PMLE, Turing)
 include("markov_megpd_loglik.jl")
-include("fit_markov_megpd_splines.jl")
+include("fit_mmegpd_lambda.jl")
 
 # LAMBDA CHOICE FUNCTIONS
 # Laplace approximation
-include("laplace.jl")
+include("fit_mmegpd_laplace.jl")
 
 # Public API
 export 
@@ -67,10 +67,10 @@ export
   simulate_markov_megpd, multiple_megpd_chains,
   megpd_joint, megpd_marginal,
   markov_megpd_loglik, penalized_loglik,
-  fit_markov_megpd_splines,
+  fit_mmegpd_lambda,
   spline_confidence_band, plot_spline,
   radial_qqplot,
-  laplace_optimize, laplace_grid_search,
+  fit_mmegpd_laplace, laplace_grid_search,
   delta_exp, delta08, delta_exp, build_delta_egpd_exp, get_delta,
   delta_spline
 

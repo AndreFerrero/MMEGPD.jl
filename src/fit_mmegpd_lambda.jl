@@ -103,7 +103,7 @@ function objective(
 
 end
 
-function fit_markov_megpd_splines(
+function fit_mmegpd_lambda(
   x, K::Int;
   # Splines settings
   spline=:crspline,
