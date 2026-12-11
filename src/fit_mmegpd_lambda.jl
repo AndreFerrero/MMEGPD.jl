@@ -19,15 +19,16 @@ function transform(
 
         theta = [
             exp(psi[1]),
-            psi[2]
+            exp(psi[2]),
+            psi[3]
         ]
 
         # m weights are represented by m-1 logits
-        logits = psi[3:m+1]
+        logits = psi[4:m+2]
 
         w = MMEGPD.softmax_weights(logits)
 
-        beta = psi[m+2:end]
+        beta = psi[m+3:end]
 
         return vcat(theta, w, beta)
 
@@ -70,9 +71,9 @@ function objective(
     else
 
         # Bernstein EGPD
-        theta = eta[1:2]
-        w = eta[3:m+2]
-        beta = eta[m+3:end]
+        theta = eta[1:3]
+        w = eta[4:m+3]
+        beta = eta[m+4:end]
 
         obj = -MMEGPD.penalized_loglik(
             x,
@@ -92,10 +93,7 @@ function objective(
         # transformed to logarithmic coordinates
 
         obj -= psi[1]
-
-        if !bernstein
-            obj -= psi[2]
-        end
+        obj -= psi[2]  # Jacobian for sigma
 
     end
 
@@ -144,11 +142,9 @@ function fit_mmegpd_lambda(
     # Model specification
     #################################
 
-    len_theta = bernstein ? 2 : 3
+    len_theta = 3
 
     m = bernstein ? bernstein_m : 0
-
-    sigma_model = bernstein ? 1.0 : sigma_init
 
     #################################
     # Bernstein initial weights
@@ -194,7 +190,7 @@ function fit_mmegpd_lambda(
 
     if xi_init < 0.0
 
-        endpoint_init = -sigma_model / xi_init
+        endpoint_init = -sigma_init / xi_init
 
     else
 
@@ -209,7 +205,7 @@ function fit_mmegpd_lambda(
         throw(ArgumentError(
             "Invalid initial parameters: the maximum observed " *
             "radius ($r_max) must be below the radial endpoint " *
-            "($endpoint_init). For ξ=$xi_init and σ=$sigma_model, " *
+            "($endpoint_init). For ξ=$xi_init and σ=$sigma_init, " *
             "the initial parameters do not provide valid support."
         ))
 
@@ -285,6 +281,7 @@ function fit_mmegpd_lambda(
 
         psi0 = vcat(
             log(kappa_init),
+            log(sigma_init),
             xi_init,
             initial_logits,
             beta_init
@@ -349,11 +346,11 @@ function fit_mmegpd_lambda(
 
     else
 
-        theta_hat = eta_hat[1:2]
+        theta_hat = eta_hat[1:3]
 
-        w_hat = eta_hat[3:m+2]
+        w_hat = eta_hat[4:m+3]
 
-        beta_hat = eta_hat[m+3:end]
+        beta_hat = eta_hat[m+4:end]
 
     end
 
@@ -418,10 +415,10 @@ function fit_mmegpd_lambda(
     else
 
         se_kappa = se_eta[1]
-        se_sigma = nothing
-        se_xi = se_eta[2]
+        se_sigma = se_eta[2]
+        se_xi = se_eta[3]
 
-        se_w = se_eta[3:m+2]
+        se_w = se_eta[4:m+3]
 
     end
 

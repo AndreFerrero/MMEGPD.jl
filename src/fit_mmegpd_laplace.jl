@@ -182,27 +182,13 @@ function fit_mmegpd_laplace(
         # Update warm-start values
         #################################
 
-        if bernstein
-
-            cache[] = (
-                beta=fit.beta,
-                kappa=fit.theta[1],
-                sigma=1.0,
-                xi=fit.theta[2],
-                w=fit.w
-            )
-
-        else
-
-            cache[] = (
+        cache[] = (
                 beta=fit.beta,
                 kappa=fit.theta[1],
                 sigma=fit.theta[2],
                 xi=fit.theta[3],
                 w=nothing
-            )
-
-        end
+        )
 
         #################################
         # Laplace approximation

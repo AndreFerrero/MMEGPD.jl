@@ -10,7 +10,7 @@
 # =============================================================================
 
 _joint(x, y, theta, delta, ::Nothing) = megpd_joint(x, y, theta, delta)
-_joint(x, y, theta, delta, w)         = megpd_joint(x, y, theta, delta, w)
+_joint(x, y, theta, delta, w) = megpd_joint(x, y, theta, delta, w)
 
 
 # =============================================================================
@@ -115,7 +115,7 @@ function _sample_marginal(n_draws::Int, theta, delta, w)
     n_draws >= 1 || throw(ArgumentError("n_draws must be positive."))
 
     dens = _density(theta, delta, w)
-    
+
     # The marginal is a proper density, so it integrates to 1 by construction:
     # no need to compute the (nested) normalising constant numerically.
     norm_const = 1.0
@@ -154,7 +154,7 @@ end
 
 # single chain
 _resolve_x0(::Nothing, theta, delta, w) = _sample_marginal(1, theta, delta, w)[1]
-_resolve_x0(x0::Real,  theta, delta, w) = _check_x0(x0)
+_resolve_x0(x0::Real, theta, delta, w) = _check_x0(x0)
 
 # several chains
 _resolve_x0(::Nothing, n_chains::Int, theta, delta, w) =
@@ -267,26 +267,9 @@ function _build_model_delta(
     kwargs...
 )
 
-    if length(theta) == 3
-
-        kappa = theta[1]
-        sigma = theta[2]
-        xi = theta[3]
-
-    elseif length(theta) == 2
-
-        kappa = theta[1]
-        sigma = 1.0
-        xi = theta[2]
-
-    else
-
-        throw(ArgumentError(
-            "theta must have length 2 (Bernstein) " *
-            "or 3 (standard EGPD)."
-        ))
-
-    end
+    kappa = theta[1]
+    sigma = theta[2]
+    xi = theta[3]
 
     return get_delta(
         delta_name;
