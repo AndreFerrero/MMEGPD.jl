@@ -70,7 +70,7 @@ export
   fit_mmegpd_lambda,
   spline_confidence_band, plot_spline,
   radial_qqplot,
-  fit_mmepgd_laplace, laplace_grid_search,
+  fit_mmegpd_laplace, laplace_grid_search,
   delta_exp, delta08, delta_exp, build_delta_egpd_exp, get_delta,
   delta_spline
 

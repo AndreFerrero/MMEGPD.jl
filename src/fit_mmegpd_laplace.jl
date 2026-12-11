@@ -101,7 +101,7 @@ penalised-MLE argmax via the envelope theorem, which is not implemented
 here). Refits the penalised MLE at every proposed lambda, warm-started
 from the previous evaluation.
 """
-function fit_mmepgd_laplace(
+function fit_mmegpd_laplace(
     x, K::Int;
     spline=:crspline,
     knot_method=:quantile,
