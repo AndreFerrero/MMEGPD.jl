@@ -136,11 +136,11 @@ function fit_mmegpd_laplace(
     #################################
 
     cache = Ref{Any}((
-        beta=beta_init,
         kappa=kappa_init,
         sigma=sigma_init,
         xi=xi_init,
-        w=w_init
+        w=w_init,
+        beta=beta_init
     ))
 
     #################################
@@ -166,11 +166,11 @@ function fit_mmegpd_laplace(
             bernstein_m=bernstein_m,
 
             # Warm start
-            beta_init=c.beta,
             kappa_init=c.kappa,
             sigma_init=c.sigma,
             xi_init=c.xi,
             w_init=c.w,
+            beta_init=c.beta,
 
             # Optimisation
             verbose=verbose,
@@ -183,11 +183,11 @@ function fit_mmegpd_laplace(
         #################################
 
         cache[] = (
-                beta=fit.beta,
                 kappa=fit.theta[1],
                 sigma=fit.theta[2],
                 xi=fit.theta[3],
-                w=nothing
+                w=fit.w,
+                beta=fit.beta
         )
 
         #################################
@@ -239,11 +239,11 @@ function fit_mmegpd_laplace(
         bernstein_m=bernstein_m,
 
         # Warm start
-        beta_init=c.beta,
         kappa_init=c.kappa,
         sigma_init=c.sigma,
         xi_init=c.xi,
         w_init=c.w,
+        beta_init=c.beta,
 
         # Optimisation
         verbose=verbose,
