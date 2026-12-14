@@ -18,6 +18,7 @@ function radial_qqplot(fit, probs_lim = [0.01, 0.9999], nprobs = 99)
   end
 
   scatter(q_empirical, q_model;
+      title = "Radial QQ-plot",
       xlabel = "Empirical quantiles",
       ylabel = "Model quantiles",
       label = "Quantiles",
