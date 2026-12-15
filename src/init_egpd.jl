@@ -2,7 +2,6 @@ using Optim
 
 function egpd_negloglik(theta, x)
 
-    println("θ=$theta")
     ll = 0.0
 
     for i in eachindex(x)
