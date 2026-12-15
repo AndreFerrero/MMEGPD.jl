@@ -2,6 +2,7 @@ using Optim
 
 function egpd_negloglik(theta, x)
 
+    println("θ=$theta")
     ll = 0.0
 
     for i in eachindex(x)
@@ -47,10 +48,10 @@ function init_egpd(x; theta0 = [1.0, 1.0, 0.1])
 
     end
 
-    result = optimize(
+    result = Optim.optimize(
         objective,
         eta0,
-        LBFGS()
+        Newton()
     )
 
     eta_hat = Optim.minimizer(result)
