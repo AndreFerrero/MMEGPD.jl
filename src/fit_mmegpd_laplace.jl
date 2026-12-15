@@ -124,6 +124,7 @@ function fit_mmegpd_laplace(
     sigma_init::Float64=1.0,
     xi_init::Float64=0.1,
     w_init=nothing,
+    init_theta_bernstein=false,
 
     # Optimisation settings
     verbose::Bool=false,
@@ -132,15 +133,73 @@ function fit_mmegpd_laplace(
 )
 
     #################################
-    # Warm-start cache
+    # Initial marginal parameters
+    #################################
+
+    if bernstein && init_theta_bernstein
+
+        pairs = MMEGPD.as_pairs(x)
+        R = pairs[:, 1] .+ pairs[:, 2]
+
+        theta_init = MMEGPD.init_egpd(R)
+        kappa_init, sigma_init, xi_init = theta_init
+
+        verbose && println(
+            "Initialising Bernstein model using iid E-GPD estimates:"
+        )
+        verbose && println(
+            "  kappa = $kappa_init, " *
+            "sigma = $sigma_init, " *
+            "xi = $xi_init"
+        )
+    end
+
+    #################################
+    # Preliminary fit at midpoint
+    #################################
+
+    mid_log10_lambda = (lower + upper) / 2
+    mid_lambda = 10.0 ^ mid_log10_lambda
+
+    verbose && println(
+        "Fitting preliminary model at midpoint lambda = $mid_lambda"
+    )
+
+    mid_fit = MMEGPD.fit_mmegpd_lambda(
+        x, K;
+        spline=spline,
+        knot_method=knot_method,
+        degree=degree,
+        p=p,
+        lambda=mid_lambda,
+        map=map,
+
+        # Model specification
+        bernstein=bernstein,
+        bernstein_m=bernstein_m,
+
+        # Marginal parameters
+        kappa_init=kappa_init,
+        sigma_init=sigma_init,
+        xi_init=xi_init,
+
+        # User-supplied initial values
+        w_init=w_init,
+        beta_init=beta_init,
+
+        # Optimisation
+        verbose=verbose,
+        x_reltol=x_reltol,
+        g_abstol=g_abstol
+    )
+
+    #################################
+    # Initialise warm-start cache
     #################################
 
     cache = Ref{Any}((
-        kappa=kappa_init,
-        sigma=sigma_init,
-        xi=xi_init,
-        w=w_init,
-        beta=beta_init
+        w=mid_fit.w,
+        beta=mid_fit.beta
     ))
 
     #################################
@@ -165,10 +224,12 @@ function fit_mmegpd_laplace(
             bernstein=bernstein,
             bernstein_m=bernstein_m,
 
-            # Warm start
-            kappa_init=c.kappa,
-            sigma_init=c.sigma,
-            xi_init=c.xi,
+            # Fixed marginal starting values
+            kappa_init=kappa_init,
+            sigma_init=sigma_init,
+            xi_init=xi_init,
+
+            # Warm-start Bernstein and spline parameters
             w_init=c.w,
             beta_init=c.beta,
 
@@ -176,18 +237,6 @@ function fit_mmegpd_laplace(
             verbose=verbose,
             x_reltol=x_reltol,
             g_abstol=g_abstol
-        )
-
-        #################################
-        # Update warm-start values
-        #################################
-
-        cache[] = (
-                kappa=fit.theta[1],
-                sigma=fit.theta[2],
-                xi=fit.theta[3],
-                w=fit.w,
-                beta=fit.beta
         )
 
         #################################
@@ -200,8 +249,18 @@ function fit_mmegpd_laplace(
             drop_constant=true
         )
 
-        return isfinite(val) ? -val : Inf
+        #################################
+        # Update cache after successful fit
+        #################################
 
+        if isfinite(val) && Optim.converged(fit.result)
+            cache[] = (
+                w=fit.w,
+                beta=fit.beta
+            )
+        end
+
+        return isfinite(val) ? -val : Inf
     end
 
     #################################
@@ -238,10 +297,12 @@ function fit_mmegpd_laplace(
         bernstein=bernstein,
         bernstein_m=bernstein_m,
 
-        # Warm start
-        kappa_init=c.kappa,
-        sigma_init=c.sigma,
-        xi_init=c.xi,
+        # Fixed marginal starting values
+        kappa_init=kappa_init,
+        sigma_init=sigma_init,
+        xi_init=xi_init,
+
+        # Latest warm-start values
         w_init=c.w,
         beta_init=c.beta,
 
@@ -260,95 +321,7 @@ function fit_mmegpd_laplace(
         best_log10_lambda=best_log10_lambda,
         best_logL=best_logL,
         best_fit=best_fit,
+        midpoint_fit=mid_fit,
         optim_result=res
-    )
-
-end
-
-function laplace_grid_search(
-    x, K::Int64;
-    spline=:pspline,
-    knot_method=:even,
-    degree::Int=3,
-    p::Int=2,
-    map::Bool=true,
-    lower::Float64=0.0,
-    upper::Float64=3.0,
-    ngrid::Int=50,
-    beta_init=nothing,
-    kappa_init::Float64=1.0,
-    sigma_init::Float64=1.0,
-    xi_init::Float64=0.1,
-    tol_rank::Float64=1e-8,
-    verbose::Bool=false,
-    x_reltol::Float64=0.0,
-    g_abstol::Float64=1e-8
-)
-
-    # Grid in log10(lambda)
-    log10_lambda_grid = collect(range(lower, upper; length=ngrid))
-    lambda_grid = 10.0 .^ log10_lambda_grid
-
-    # Storage
-    logL_grid = fill(NaN, ngrid)
-
-    # Warm-start cache
-    cache = Ref{Any}((
-        beta=beta_init,
-        kappa=kappa_init,
-        sigma=sigma_init,
-        xi=xi_init
-    ))
-
-    for i in eachindex(lambda_grid)
-        println("Evaluating lambda = $(lambda_grid[i]), remaining = $(ngrid - i)")
-        λ = lambda_grid[i]
-
-        c = cache[]
-
-        try
-            fit = MMEGPD.fit_mmegpd_lambda(
-                x, K;
-                spline=spline,
-                knot_method=knot_method,
-                degree=degree,
-                p=p,
-                lambda=λ,
-                map=map,
-                beta_init=c.beta,
-                kappa_init=c.kappa,
-                sigma_init=c.sigma,
-                xi_init=c.xi,
-                verbose=verbose,
-                x_reltol=x_reltol,
-                g_abstol=g_abstol
-            )
-
-            # Update warm start
-            cache[] = (
-                beta=fit.beta,
-                kappa=fit.theta[1],
-                sigma=fit.theta[2],
-                xi=fit.theta[3]
-            )
-
-            # Evaluate Laplace approximation
-            val = laplace_log_marginal(
-                fit;
-                tol_rank=tol_rank,
-                drop_constant=true
-            )
-
-            logL_grid[i] = val
-
-        catch err
-            @warn "Failed for lambda = $λ" exception=err
-        end
-    end
-
-    return (
-        lambda=lambda_grid,
-        log10lambda=log10_lambda_grid,
-        logL=logL_grid
     )
 end
