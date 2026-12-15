@@ -3,8 +3,8 @@
 
 function transform(
     psi;
-    bernstein::Bool = false,
-    m::Int = 5
+    bernstein::Bool=false,
+    m::Int=5
 )
 
     if !bernstein
@@ -24,11 +24,11 @@ function transform(
         ]
 
         # m weights are represented by m-1 logits
-        logits = psi[4:m+2]
+        logits = psi[4:(m+2)]
 
         w = MMEGPD.softmax_weights(logits)
 
-        beta = psi[m+3:end]
+        beta = psi[(m+3):end]
 
         return vcat(theta, w, beta)
 
@@ -36,102 +36,96 @@ function transform(
 
 end
 
+
 function objective(
     psi,
     x,
     basis,
     S,
     lambda,
-    map::Bool = false;
-    bernstein::Bool = false,
-    m::Int = 5
+    map::Bool=false;
+    bernstein::Bool=false,
+    m::Int=5,
+    dirichlet_alpha::Float64=1.0
 )
 
     eta = transform(
         psi;
-        bernstein = bernstein,
-        m = m
+        bernstein=bernstein,
+        m=m
     )
 
     if !bernstein
 
-        # Standard EGPD
         theta = eta[1:3]
         beta = eta[4:end]
 
         obj = -MMEGPD.penalized_loglik(
-            x,
-            basis,
-            S,
-            beta,
-            theta,
-            lambda
+            x, basis, S, beta, theta, lambda
         )
 
     else
 
-        # Bernstein EGPD
         theta = eta[1:3]
-        w = eta[4:m+3]
-        beta = eta[m+4:end]
+        w = eta[4:(m+3)]
+        beta = eta[(m+4):end]
 
         obj = -MMEGPD.penalized_loglik(
-            x,
-            basis,
-            S,
-            beta,
-            theta,
-            w,
-            lambda
+            x, basis, S, beta, theta, w, lambda
         )
+
+        if map
+            # Dirichlet prior + softmax Jacobian
+            obj -= dirichlet_alpha * sum(log, w)
+        end
 
     end
 
     if map
-
-        # Uniform priors on the positive parameters
-        # transformed to logarithmic coordinates
+        # Jacobian for positive parameters:
+        # kappa = exp(psi[1])
+        # sigma = exp(psi[2])
 
         obj -= psi[1]
-        obj -= psi[2]  # Jacobian for sigma
-
+        obj -= psi[2]
     end
 
     return obj
-
 end
 
+
 function fit_mmegpd_lambda(
-  x, K::Int;
-  # Splines settings
-  spline=:crspline,
-  knot_method=:quantile,
-  # Cubic splines
-  degree=3,
-  # Penalisation matrix P-splines
-  p=2,
-  # Penalisation coefficient
-  lambda=100.0,
+    x, K::Int;
+    # Splines settings
+    spline=:crspline,
+    knot_method=:quantile,
+    # Cubic splines
+    degree=3,
+    # Penalisation matrix P-splines
+    p=2,
+    # Penalisation coefficient
+    lambda=100.0,
 
-  # Returning MAP estimates
-  map::Bool=false,
+    # Returning MAP estimates
+    map::Bool=false,
 
-  # Model specification
-  bernstein::Bool=false,
-  bernstein_m::Int=5,
+    # Model specification
+    bernstein::Bool=false,
+    bernstein_m::Int=5,
 
-  # Initial values
-  beta_init=nothing,
-  kappa_init=1.0,
-  sigma_init=1.0,
-  xi_init=0.1,
-  w_init=nothing,
+    # Initial values
+    beta_init=nothing,
+    kappa_init=1.0,
+    sigma_init=1.0,
+    xi_init=0.1,
+    w_init=nothing,
+    init_theta_bernstein=false,
 
-  # Optimisation settings
-  verbose::Bool=true,
-  show_every::Int=10,
-  g_abstol=1e-8,
-  x_reltol=0.0
+    # Optimisation settings
+    verbose::Bool=true,
+    show_every::Int=10,
+    g_abstol=1e-8,
+    x_reltol=0.0
 )
 
     pairs = MMEGPD.as_pairs(x)
@@ -204,9 +198,9 @@ function fit_mmegpd_lambda(
 
         throw(ArgumentError(
             "Invalid initial parameters: the maximum observed " *
-            "radius ($r_max) must be below the radial endpoint " *
-            "($endpoint_init). For ξ=$xi_init and σ=$sigma_init, " *
-            "the initial parameters do not provide valid support."
+                "radius ($r_max) must be below the radial endpoint " *
+                "($endpoint_init). For ξ=$xi_init and σ=$sigma_init, " *
+                "the initial parameters do not provide valid support."
         ))
 
     end
@@ -276,6 +270,24 @@ function fit_mmegpd_lambda(
         )
 
     else
+        # Optional iid E-GPD initialisation
+        if init_theta_bernstein
+
+            theta_init = MMEGPD.init_egpd(R)
+
+            kappa_init, sigma_init, xi_init = theta_init
+
+            verbose && println(
+                "\nBernstein initialisation from iid E-GPD:"
+            )
+
+            verbose && println(
+                "  kappa = $kappa_init, " *
+                    "sigma = $sigma_init, " *
+                    "xi = $xi_init"
+            )
+
+        end
 
         initial_logits = MMEGPD.weights_to_logits(w_init)
 
@@ -316,7 +328,7 @@ function fit_mmegpd_lambda(
         Optim.LBFGS(),
         Optim.Options(
             show_trace=verbose,
-            extended_trace = true,
+            extended_trace=true,
             show_every=show_every,
             g_abstol=g_abstol,
             x_reltol=x_reltol
@@ -348,9 +360,9 @@ function fit_mmegpd_lambda(
 
         theta_hat = eta_hat[1:3]
 
-        w_hat = eta_hat[4:m+3]
+        w_hat = eta_hat[4:(m+3)]
 
-        beta_hat = eta_hat[m+4:end]
+        beta_hat = eta_hat[(m+4):end]
 
     end
 
@@ -418,20 +430,18 @@ function fit_mmegpd_lambda(
         se_sigma = se_eta[2]
         se_xi = se_eta[3]
 
-        se_w = se_eta[4:m+3]
+        se_w = se_eta[4:(m+3)]
 
     end
 
-    se_beta = se_eta[end-length(beta_hat)+1:end]
+    se_beta = se_eta[(end-length(beta_hat)+1):end]
 
     #################################
     # Return
     #################################
 
     return (
-
         result=result,
-
         basis=basis,
         pen_loglik=pen_loglik,
         lambda=lambda,
@@ -452,7 +462,6 @@ function fit_mmegpd_lambda(
         theta=Tuple(theta_hat),
         beta=beta_hat,
         w=w_hat,
-
         vcov=V_eta,
         se=se_eta,
 
