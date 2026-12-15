@@ -40,7 +40,7 @@ function megpd_joint(
 end
 
 # Bernstein Dispatch
-# R ~ EGPD(theta, w) where theta = (kappa, xi) and w are Bernstein weights
+# R ~ EGPD(theta, w) where theta = (kappa, sigma, xi) and w are Bernstein weights
 
 function megpd_joint(
     x,

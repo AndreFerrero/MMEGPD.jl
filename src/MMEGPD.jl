@@ -31,7 +31,9 @@ import ForwardDiff
 include("delta.jl")
 include("gpd.jl")
 include("egpd.jl")
-include("qqplot.jl")
+include("init_egpd.jl")
+include("radial_qqplot.jl")
+include("radial_density.jl")
 include("bernstein.jl")
 include("megpd_joint.jl")
 include("megpd_marginal.jl")
@@ -63,6 +65,7 @@ export
   as_pairs,
   gpd_cdf, gpd_lpdf, gpd_quantile, sample_gpd
   egpd_cdf, egpd_lpdf, egpd_quantile, sample_egpd,
+  egpd_negloglik, init_egpd,
   bernstein_density, bernstein_cdf, softmax_weights, weights_to_logits,
   simulate_markov_megpd, multiple_megpd_chains,
   megpd_joint, megpd_marginal,
@@ -70,7 +73,7 @@ export
   fit_mmegpd_lambda,
   spline_confidence_band, plot_spline,
   radial_qqplot,
-  fit_mmegpd_laplace, laplace_grid_search,
+  fit_mmegpd_laplace,
   delta_exp, delta08, delta_exp, build_delta_egpd_exp, get_delta,
   delta_spline
 
