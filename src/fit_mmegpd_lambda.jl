@@ -270,22 +270,45 @@ function fit_mmegpd_lambda(
         )
 
     else
-        # Optional iid E-GPD initialisation
         if init_theta_bernstein
 
-            theta_init = MMEGPD.init_egpd(R)
+            try
 
-            kappa_init, sigma_init, xi_init = theta_init
+                theta_init = MMEGPD.init_egpd(R)
 
-            verbose && println(
-                "\nBernstein initialisation from iid E-GPD:"
-            )
+                # Validate returned initial values
+                if length(theta_init) != 3 ||
+                    !all(isfinite, theta_init) ||
+                    theta_init[1] <= 0 ||
+                    theta_init[2] <= 0
 
-            verbose && println(
-                "  kappa = $kappa_init, " *
-                    "sigma = $sigma_init, " *
-                    "xi = $xi_init"
-            )
+                    throw(ArgumentError(
+                        "Invalid parameter estimates returned by init_egpd."
+                    ))
+
+                end
+
+                kappa_init, sigma_init, xi_init = theta_init
+
+                verbose && println(
+                    "\nBernstein initialisation from iid E-GPD successful:"
+                )
+
+                verbose && println(
+                    "  kappa = $kappa_init, " *
+                        "sigma = $sigma_init, " *
+                        "xi = $xi_init"
+                )
+
+            catch err
+
+                verbose && @warn(
+                    "Bernstein initialisation failed. " *
+                        "Falling back to default initial values.",
+                    exception=err
+                )
+
+            end
 
         end
 
